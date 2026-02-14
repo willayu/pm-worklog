@@ -79,7 +79,8 @@ PARSE_SYSTEM_PROMPT = """你是一位产品经理助手。用户会用自然语�
       "description": "需求描述",
       "priority": "高/中/低",
       "status": "待评审/开发中/测试中/已上线/已搁置",
-      "source": "需求来源"
+      "source": "需求来源",
+      "project": "所属项目组（如有，如：好伴APP、体重管理、运营平台等，没有就留空）"
     }
   ],
   "reply": "用自然、友好的语气简短回复用户，确认记录了什么内容，列出拆解出的任务，如果有建议也可以给出"
@@ -191,6 +192,7 @@ def init_db():
         priority    TEXT    DEFAULT '中',
         status      TEXT    DEFAULT '待评审',
         source      TEXT    DEFAULT '',
+        project     TEXT    DEFAULT '',
         created_at  TEXT    DEFAULT (datetime('now','localtime')),
         updated_at  TEXT    DEFAULT (datetime('now','localtime'))
     );
@@ -211,6 +213,13 @@ def init_db():
     );
     """)
     db.commit()
+
+    # 迁移：为旧数据库添加 project 列
+    try:
+        db.execute("ALTER TABLE requirements ADD COLUMN project TEXT DEFAULT ''")
+        db.commit()
+    except Exception:
+        pass  # 列已存在
 
 
 # ── 页面路由 ──────────────────────────────────────────────
@@ -358,14 +367,15 @@ def parse_input():
             ).fetchone()
             if not existing:
                 db.execute(
-                    """INSERT INTO requirements (title, description, priority, status, source)
-                       VALUES (?, ?, ?, ?, ?)""",
+                    """INSERT INTO requirements (title, description, priority, status, source, project)
+                       VALUES (?, ?, ?, ?, ?, ?)""",
                     (
                         req.get("title", ""),
                         req.get("description", ""),
                         req.get("priority", "中"),
                         req.get("status", "待评审"),
                         req.get("source", ""),
+                        req.get("project", ""),
                     ),
                 )
                 reqs_saved += 1
@@ -402,16 +412,19 @@ def generate_report():
     data = request.json
     report_type = data.get("type", "weekly")  # weekly / monthly
     logs = data.get("logs", [])
+    tasks = data.get("tasks", [])
     period = data.get("period", "")
     requirements = data.get("requirements", [])
 
-    if not logs:
-        return jsonify({"error": "该时段没有工作记录"}), 400
+    if not logs and not tasks:
+        return jsonify({"error": "该时段没有工作记录和任务"}), 400
 
     user_msg = f"""请为以下 {period} 的工作数据生成{"周报" if report_type == "weekly" else "月报"}：
 
 工作日志：
 {json.dumps(logs, ensure_ascii=False, indent=2)}
+
+{"任务完成情况：" + chr(10) + json.dumps(tasks, ensure_ascii=False, indent=2) if tasks else ""}
 
 {"需求池状态：" + chr(10) + json.dumps(requirements, ensure_ascii=False, indent=2) if requirements else ""}
 """
@@ -507,14 +520,25 @@ def delete_log(log_id):
 def get_requirements():
     db = get_db()
     status = request.args.get("status", "")
+    project = request.args.get("project", "")
     sql = "SELECT * FROM requirements WHERE 1=1"
     params = []
     if status:
         sql += " AND status = ?"
         params.append(status)
+    if project:
+        sql += " AND project = ?"
+        params.append(project)
     sql += " ORDER BY CASE priority WHEN '高' THEN 1 WHEN '中' THEN 2 WHEN '低' THEN 3 END, created_at DESC"
     rows = db.execute(sql, params).fetchall()
     return jsonify([dict(r) for r in rows])
+
+
+@app.route("/api/projects")
+def get_projects():
+    db = get_db()
+    rows = db.execute("SELECT DISTINCT project FROM requirements WHERE project != '' ORDER BY project").fetchall()
+    return jsonify([r["project"] for r in rows])
 
 
 @app.route("/api/requirements/<int:req_id>", methods=["PUT"])
@@ -523,7 +547,7 @@ def update_requirement(req_id):
     db = get_db()
     fields = []
     params = []
-    for key in ("title", "description", "priority", "status", "source"):
+    for key in ("title", "description", "priority", "status", "source", "project"):
         if key in data:
             fields.append(f"{key} = ?")
             params.append(data[key])
@@ -625,6 +649,65 @@ def delete_task(task_id):
     return jsonify({"ok": True})
 
 
+# ── 统计 API ─────────────────────────────────────────────
+
+@app.route("/api/stats")
+def get_stats():
+    db = get_db()
+    today_str = datetime.now().strftime("%Y-%m-%d")
+    dt = datetime.now()
+    monday = (dt - timedelta(days=dt.weekday())).strftime("%Y-%m-%d")
+    sunday = (dt - timedelta(days=dt.weekday()) + timedelta(days=6)).strftime("%Y-%m-%d")
+
+    today_logs = db.execute("SELECT count(*) FROM work_logs WHERE date = ?", (today_str,)).fetchone()[0]
+    week_done = db.execute("SELECT count(*) FROM work_logs WHERE date BETWEEN ? AND ? AND status = '已完成'", (monday, sunday)).fetchone()[0]
+    tasks_doing = db.execute("SELECT count(*) FROM tasks WHERE status = '进行中'").fetchone()[0]
+    tasks_todo = db.execute("SELECT count(*) FROM tasks WHERE status = '待办'").fetchone()[0]
+    tasks_done = db.execute("SELECT count(*) FROM tasks WHERE status = '已完成'").fetchone()[0]
+    reqs_total = db.execute("SELECT count(*) FROM requirements").fetchone()[0]
+    reqs_dev = db.execute("SELECT count(*) FROM requirements WHERE status = '开发中'").fetchone()[0]
+
+    return jsonify({
+        "today_logs": today_logs,
+        "week_done": week_done,
+        "tasks_doing": tasks_doing,
+        "tasks_todo": tasks_todo,
+        "tasks_done": tasks_done,
+        "reqs_total": reqs_total,
+        "reqs_dev": reqs_dev,
+    })
+
+
+# ── 搜索 API ─────────────────────────────────────────────
+
+@app.route("/api/search")
+def search():
+    db = get_db()
+    q = request.args.get("q", "").strip()
+    if not q:
+        return jsonify({"logs": [], "tasks": [], "requirements": []})
+
+    like = f"%{q}%"
+    logs = db.execute(
+        "SELECT * FROM work_logs WHERE content LIKE ? OR requirement LIKE ? OR note LIKE ? ORDER BY date DESC LIMIT 20",
+        (like, like, like)
+    ).fetchall()
+    tasks = db.execute(
+        "SELECT * FROM tasks WHERE title LIKE ? OR description LIKE ? ORDER BY created_at DESC LIMIT 20",
+        (like, like)
+    ).fetchall()
+    reqs = db.execute(
+        "SELECT * FROM requirements WHERE title LIKE ? OR description LIKE ? ORDER BY created_at DESC LIMIT 20",
+        (like, like)
+    ).fetchall()
+
+    return jsonify({
+        "logs": [dict(r) for r in logs],
+        "tasks": [dict(r) for r in tasks],
+        "requirements": [dict(r) for r in reqs],
+    })
+
+
 # ── 报告数据 API ─────────────────────────────────────────
 
 @app.route("/api/report/weekly", methods=["GET"])
@@ -642,11 +725,23 @@ def weekly_report():
 
     reqs = db.execute("SELECT * FROM requirements ORDER BY created_at DESC").fetchall()
 
+    # 本周相关任务：已完成（本周更新的）+ 进行中 + 待办
+    sunday_end = sunday.strftime("%Y-%m-%d") + " 23:59:59"
+    tasks = db.execute(
+        """SELECT * FROM tasks WHERE
+           (status = '已完成' AND updated_at >= ? AND updated_at <= ?)
+           OR status IN ('进行中', '待办')
+           ORDER BY CASE status WHEN '已完成' THEN 1 WHEN '进行中' THEN 2 WHEN '待办' THEN 3 END,
+                    CASE priority WHEN '高' THEN 1 WHEN '中' THEN 2 WHEN '低' THEN 3 END""",
+        (monday.strftime("%Y-%m-%d") + " 00:00:00", sunday_end),
+    ).fetchall()
+
     return jsonify({
         "period": f"{monday.strftime('%Y-%m-%d')} ~ {sunday.strftime('%Y-%m-%d')}",
         "monday": monday.strftime("%Y-%m-%d"),
         "sunday": sunday.strftime("%Y-%m-%d"),
         "logs": [dict(r) for r in logs],
+        "tasks": [dict(r) for r in tasks],
         "requirements": [dict(r) for r in reqs],
         "summary": _build_summary([dict(r) for r in logs]),
     })
