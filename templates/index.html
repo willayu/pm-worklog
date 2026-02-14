@@ -1,0 +1,1125 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>小碗的工作台 — 产品工作记录</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+:root{
+  --bg:#f0f2f5;--card:#fff;--primary:#4a6cf7;--primary-light:#eef1ff;
+  --primary-dark:#3b5de7;--text:#1a1a2e;--text-secondary:#6c7893;
+  --border:#e3e8f0;--success:#10b981;--warning:#f59e0b;--danger:#ef4444;
+  --radius:14px;--shadow:0 2px 16px rgba(0,0,0,.06);
+}
+body{font-family:-apple-system,BlinkMacSystemFont,"SF Pro Display","PingFang SC","Hiragino Sans GB",sans-serif;background:var(--bg);color:var(--text);line-height:1.6}
+
+/* ── 布局 ───────────────────────────── */
+.app{display:flex;min-height:100vh}
+.sidebar{width:200px;background:linear-gradient(180deg,#1a1a2e 0%,#16213e 100%);color:#fff;padding:24px 14px;position:fixed;height:100vh;overflow-y:auto;z-index:10}
+.sidebar .logo{font-size:18px;font-weight:800;margin-bottom:4px;letter-spacing:-0.5px}
+.sidebar .sub{font-size:11px;color:#7f8fa6;margin-bottom:28px}
+.sidebar nav a{display:flex;align-items:center;gap:10px;padding:10px 14px;border-radius:10px;color:#a4b0c3;font-size:13px;font-weight:500;margin-bottom:2px;transition:.2s;cursor:pointer;text-decoration:none}
+.sidebar nav a:hover,.sidebar nav a.active{background:rgba(74,108,247,.25);color:#fff}
+.sidebar nav a .icon{font-size:17px;width:22px;text-align:center}
+.sidebar .nav-divider{height:1px;background:rgba(255,255,255,.08);margin:16px 0}
+.main{margin-left:200px;flex:1;padding:28px 32px;max-width:1080px}
+
+/* ── 输入区核心 ─────────────────────── */
+.input-hero{background:linear-gradient(135deg,#4a6cf7 0%,#6366f1 100%);border-radius:var(--radius);padding:28px 28px 24px;margin-bottom:24px;color:#fff;box-shadow:0 4px 24px rgba(74,108,247,.25)}
+.input-hero h2{font-size:20px;font-weight:700;margin-bottom:4px}
+.input-hero p{font-size:13px;opacity:.8;margin-bottom:16px}
+.input-box{position:relative}
+.input-box textarea{width:100%;min-height:100px;padding:16px 18px;padding-bottom:50px;border:none;border-radius:12px;font-size:15px;line-height:1.7;resize:vertical;background:rgba(255,255,255,.95);color:var(--text);font-family:inherit;transition:.2s}
+.input-box textarea::placeholder{color:#9ca3af}
+.input-box textarea:focus{outline:none;background:#fff;box-shadow:0 0 0 3px rgba(255,255,255,.3)}
+.input-bottom{position:absolute;bottom:10px;left:14px;right:14px;display:flex;justify-content:space-between;align-items:center}
+.input-tips{font-size:11px;color:#9ca3af}
+.btn-send{padding:8px 24px;background:#1a1a2e;color:#fff;border:none;border-radius:8px;font-size:14px;font-weight:600;cursor:pointer;transition:.2s;display:flex;align-items:center;gap:6px}
+.btn-send:hover{background:#16213e;transform:translateY(-1px)}
+.btn-send:disabled{opacity:.5;cursor:not-allowed;transform:none}
+.btn-send .spinner{display:none;width:14px;height:14px;border:2px solid rgba(255,255,255,.3);border-top:2px solid #fff;border-radius:50%;animation:spin .6s linear infinite}
+.btn-send.loading .spinner{display:inline-block}
+.btn-send.loading .send-text{display:none}
+@keyframes spin{to{transform:rotate(360deg)}}
+
+/* ── AI 回复气泡 ────────────────────── */
+.ai-reply{background:var(--card);border-radius:var(--radius);padding:20px 24px;margin-bottom:24px;box-shadow:var(--shadow);display:none;animation:fadeIn .3s ease}
+.ai-reply.show{display:block}
+.ai-reply .avatar{display:flex;align-items:center;gap:8px;margin-bottom:12px}
+.ai-reply .avatar span{font-size:20px}
+.ai-reply .avatar strong{font-size:13px;color:var(--primary)}
+.ai-reply .message{font-size:14px;line-height:1.7;color:var(--text)}
+.ai-reply .parsed-info{margin-top:14px;display:flex;gap:10px;flex-wrap:wrap}
+.parsed-badge{padding:4px 14px;border-radius:20px;font-size:12px;font-weight:600}
+.parsed-badge.logs{background:#dbeafe;color:#1d4ed8}
+.parsed-badge.reqs{background:#dcfce7;color:#166534}
+.parsed-badge.tasks{background:#fef3c7;color:#92400e}
+
+/* ── 任务卡片列表 ───────────────────── */
+.task-board{display:flex;gap:16px;flex-wrap:wrap}
+.task-column{flex:1;min-width:260px;background:#f8fafc;border-radius:12px;padding:14px}
+.task-column h3{font-size:13px;font-weight:700;color:var(--text-secondary);margin-bottom:12px;display:flex;align-items:center;gap:6px;text-transform:uppercase;letter-spacing:.5px}
+.task-column h3 .count{background:var(--border);color:var(--text-secondary);font-size:11px;padding:1px 8px;border-radius:10px}
+.task-card{background:#fff;border-radius:10px;padding:14px;margin-bottom:10px;box-shadow:0 1px 4px rgba(0,0,0,.05);border-left:3px solid var(--border);cursor:pointer;transition:.15s}
+.task-card:hover{box-shadow:0 3px 12px rgba(0,0,0,.1);transform:translateY(-1px)}
+.task-card.priority-高{border-left-color:var(--danger)}
+.task-card.priority-中{border-left-color:var(--warning)}
+.task-card.priority-低{border-left-color:var(--success)}
+.task-card .task-title{font-size:13px;font-weight:600;margin-bottom:6px;line-height:1.4}
+.task-card .task-meta{display:flex;gap:6px;flex-wrap:wrap;align-items:center;font-size:11px;color:var(--text-secondary)}
+.task-card .task-meta .tag{font-size:10px;padding:1px 8px}
+.task-card .task-desc{font-size:12px;color:var(--text-secondary);margin:6px 0;line-height:1.5;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.task-children{margin-top:8px;padding-top:8px;border-top:1px dashed var(--border)}
+.task-child{display:flex;align-items:center;gap:6px;font-size:12px;padding:3px 0;color:var(--text)}
+.task-child input[type="checkbox"]{accent-color:var(--primary);cursor:pointer;width:14px;height:14px}
+.task-child.done{text-decoration:line-through;color:var(--text-secondary)}
+.task-card .task-actions{display:flex;gap:4px;margin-top:8px;padding-top:8px;border-top:1px solid #f1f5f9}
+.tag-待办{background:#f3f4f6;color:#6b7280}
+
+/* ── 卡片 ───────────────────────────── */
+.card{background:var(--card);border-radius:var(--radius);box-shadow:var(--shadow);padding:22px 24px;margin-bottom:20px}
+.card-header{display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;flex-wrap:wrap;gap:10px}
+.card-header h2{font-size:16px;font-weight:700;display:flex;align-items:center;gap:8px}
+.card-header h2 .icon{font-size:20px}
+.card-header .tools{display:flex;gap:8px;align-items:center}
+
+/* ── 标签 ───────────────────────────── */
+.tag{display:inline-block;padding:2px 10px;border-radius:20px;font-size:11px;font-weight:600}
+.tag-高{background:#fee2e2;color:#dc2626}
+.tag-中{background:#fef3c7;color:#d97706}
+.tag-低{background:#dcfce7;color:#16a34a}
+.tag-进行中{background:#dbeafe;color:#2563eb}
+.tag-已完成{background:#dcfce7;color:#16a34a}
+.tag-待评审{background:#f3f4f6;color:#6b7280}
+.tag-开发中{background:#dbeafe;color:#2563eb}
+.tag-测试中{background:#fef3c7;color:#d97706}
+.tag-已上线{background:#dcfce7;color:#16a34a}
+.tag-已搁置{background:#fee2e2;color:#dc2626}
+
+/* ── 表格 ───────────────────────────── */
+.table-wrap{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th{text-align:left;padding:10px 12px;background:#f8fafc;color:var(--text-secondary);font-weight:600;font-size:12px;border-bottom:2px solid var(--border);white-space:nowrap;text-transform:uppercase;letter-spacing:.5px}
+td{padding:10px 12px;border-bottom:1px solid #f1f5f9;vertical-align:top}
+tr:hover td{background:#f8fafc}
+.actions{display:flex;gap:4px}
+.btn{padding:6px 16px;border:none;border-radius:8px;cursor:pointer;font-size:12px;font-weight:600;transition:.15s;display:inline-flex;align-items:center;gap:4px}
+.btn-sm{padding:4px 10px;font-size:11px}
+.btn-primary{background:var(--primary);color:#fff}
+.btn-primary:hover{background:var(--primary-dark)}
+.btn-outline{background:transparent;border:1px solid var(--border);color:var(--text-secondary)}
+.btn-outline:hover{border-color:var(--primary);color:var(--primary)}
+.btn-danger{background:#fef2f2;color:var(--danger);border:1px solid #fecaca}
+.btn-danger:hover{background:var(--danger);color:#fff}
+.btn-success{background:var(--success);color:#fff}
+
+/* ── 报告区 ─────────────────────────── */
+.report-controls{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.report-controls input,.report-controls select{padding:6px 12px;border:1px solid var(--border);border-radius:8px;font-size:13px;background:#fff}
+.report-body{margin-top:16px;font-size:14px;line-height:1.8}
+.report-body h1{font-size:20px;margin:16px 0 8px;color:var(--text)}
+.report-body h2{font-size:17px;margin:14px 0 6px;color:var(--text);border-bottom:1px solid var(--border);padding-bottom:4px}
+.report-body h3{font-size:15px;margin:10px 0 4px;color:var(--primary)}
+.report-body ul,.report-body ol{padding-left:20px;margin:6px 0}
+.report-body li{margin:3px 0}
+.report-body strong{color:var(--text)}
+.report-body table{margin:10px 0;font-size:13px}
+.report-body th,.report-body td{padding:6px 10px;border:1px solid var(--border)}
+.report-body blockquote{border-left:3px solid var(--primary);padding-left:12px;color:var(--text-secondary);margin:8px 0}
+.report-placeholder{text-align:center;padding:60px 20px;color:var(--text-secondary)}
+.report-placeholder .icon{font-size:48px;margin-bottom:12px;display:block}
+.report-actions{display:flex;gap:8px;margin-top:12px}
+
+.stats{display:flex;gap:12px;flex-wrap:wrap;margin-bottom:16px}
+.stat-box{background:linear-gradient(135deg,#f8fafc,#f1f5f9);border-radius:10px;padding:14px 20px;text-align:center;min-width:100px;border:1px solid var(--border)}
+.stat-box .num{font-size:26px;font-weight:800;color:var(--primary)}
+.stat-box .label{font-size:11px;color:var(--text-secondary);margin-top:2px}
+
+/* ── 页面切换 ───────────────────────── */
+.page{display:none}
+.page.active{display:block}
+
+/* ── 空态 ───────────────────────────── */
+.empty{text-align:center;padding:40px;color:var(--text-secondary);font-size:14px}
+
+/* ── 动画 ───────────────────────────── */
+@keyframes fadeIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
+.fade-in{animation:fadeIn .3s ease}
+
+/* ── 弹窗 Modal ────────────────────── */
+.modal-overlay{position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(0,0,0,.4);z-index:100;display:none;align-items:center;justify-content:center;backdrop-filter:blur(2px)}
+.modal-overlay.show{display:flex}
+.modal{background:#fff;border-radius:var(--radius);padding:28px 28px 20px;width:560px;max-width:92vw;max-height:85vh;overflow-y:auto;box-shadow:0 20px 60px rgba(0,0,0,.2);animation:fadeIn .25s ease}
+.modal h3{font-size:17px;font-weight:700;margin-bottom:18px;display:flex;align-items:center;gap:8px}
+.modal-row{display:flex;gap:12px;margin-bottom:12px;flex-wrap:wrap}
+.modal-field{display:flex;flex-direction:column;flex:1;min-width:120px}
+.modal-field label{font-size:12px;color:var(--text-secondary);margin-bottom:4px;font-weight:600}
+.modal-field input,.modal-field select,.modal-field textarea{padding:8px 12px;border:1px solid var(--border);border-radius:8px;font-size:13px;background:#fafafa;font-family:inherit;transition:.2s}
+.modal-field input:focus,.modal-field select:focus,.modal-field textarea:focus{outline:none;border-color:var(--primary);background:#fff;box-shadow:0 0 0 3px var(--primary-light)}
+.modal-field textarea{resize:vertical;min-height:56px}
+.modal-actions{display:flex;justify-content:flex-end;gap:10px;margin-top:18px;padding-top:14px;border-top:1px solid var(--border)}
+.btn-cancel{padding:8px 20px;border:1px solid var(--border);background:#fff;color:var(--text-secondary);border-radius:8px;cursor:pointer;font-size:13px;font-weight:600;transition:.15s}
+.btn-cancel:hover{border-color:var(--text-secondary);color:var(--text)}
+.btn-save{padding:8px 24px;background:var(--primary);color:#fff;border:none;border-radius:8px;cursor:pointer;font-size:13px;font-weight:600;transition:.15s}
+.btn-save:hover{background:var(--primary-dark)}
+
+/* ── 环境标识 ──────────────────────── */
+.env-badge{display:none;padding:4px 12px;border-radius:6px;font-size:11px;font-weight:800;text-align:center;letter-spacing:1px;margin-bottom:16px}
+.env-badge.test{display:block;background:#ef4444;color:#fff;animation:pulse 2s ease-in-out infinite}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.7}}
+
+/* ── 响应式 ─────────────────────────── */
+@media(max-width:768px){
+  .sidebar{width:100%;height:auto;position:relative;padding:16px}
+  .sidebar nav{display:flex;gap:4px;flex-wrap:wrap}
+  .sidebar nav a{padding:8px 10px;font-size:12px}
+  .app{flex-direction:column}
+  .main{margin-left:0;padding:16px}
+  .modal{padding:20px;width:95vw}
+}
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="sidebar">
+    <div class="logo">小碗的工作台</div>
+    <div class="sub">AI 驱动 · 产品经理工作记录</div>
+    {% if is_test %}<div class="env-badge test">TEST 测试环境</div>{% endif %}
+    <nav>
+      <a href="#" class="active" data-page="input"><span class="icon">💬</span>记录工作</a>
+      <div class="nav-divider"></div>
+      <a href="#" data-page="tasks"><span class="icon">🎯</span>任务看板</a>
+      <a href="#" data-page="logs"><span class="icon">📋</span>工作日志</a>
+      <a href="#" data-page="requirements"><span class="icon">📦</span>需求池</a>
+      <div class="nav-divider"></div>
+      <a href="#" data-page="weekly"><span class="icon">📊</span>周报</a>
+      <a href="#" data-page="monthly"><span class="icon">📈</span>月报</a>
+    </nav>
+  </div>
+
+  <div class="main">
+
+    <!-- ===== 记录工作（主入口）===== -->
+    <div id="page-input" class="page active">
+      <div class="input-hero">
+        <h2>今天做了什么？</h2>
+        <p>自然语言输入，AI 自动拆解为工作日志和需求列表</p>
+        <div class="input-box">
+          <textarea id="mainInput" placeholder="例如：&#10;• 上午和开发对了用户中心改版的接口方案，调整了3个字段&#10;• 下午写完了积分体系的PRD，优先级比较高，下周评审&#10;• 晚上分析了一下竞品的会员体系，整理了竞品分析文档&#10;• 还有个新需求：运营希望加一个活动弹窗配置后台"></textarea>
+          <div class="input-bottom">
+            <span class="input-tips">按 Ctrl+Enter 快速提交</span>
+            <button class="btn-send" id="btnSend" onclick="submitInput()">
+              <span class="send-text">AI 解析并记录</span>
+              <span class="spinner"></span>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <div class="ai-reply" id="aiReply">
+        <div class="avatar"><span>🤖</span><strong>AI 助手</strong></div>
+        <div class="message" id="aiMessage"></div>
+        <div class="parsed-info" id="parsedInfo"></div>
+      </div>
+
+      <!-- 最近记录速览 -->
+      <div class="card">
+        <div class="card-header">
+          <h2><span class="icon">🕐</span>最近记录</h2>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>日期</th><th>分类</th><th>内容</th><th>关联需求</th><th>优先级</th><th>状态</th></tr></thead>
+            <tbody id="recentLogs"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- ===== 工作日志 ===== -->
+    <div id="page-logs" class="page">
+      <div class="card">
+        <div class="card-header">
+          <h2><span class="icon">📋</span>全部工作日志</h2>
+          <div class="tools">
+            <input type="date" id="filterFrom">
+            <span style="color:var(--text-secondary);font-size:12px">至</span>
+            <input type="date" id="filterTo">
+            <select id="filterCategory" style="padding:6px 10px;border:1px solid var(--border);border-radius:8px;font-size:13px">
+              <option value="">全部分类</option>
+              <option>需求分析</option><option>产品设计</option><option>项目管理</option>
+              <option>数据分析</option><option>沟通协调</option><option>用户调研</option>
+              <option>竞品分析</option><option>日常</option>
+            </select>
+            <button class="btn btn-primary btn-sm" onclick="loadAllLogs()">筛选</button>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>日期</th><th>分类</th><th>内容</th><th>关联需求</th><th>优先级</th><th>状态</th><th>备注</th><th>操作</th></tr></thead>
+            <tbody id="allLogsTable"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- ===== 需求池 ===== -->
+    <div id="page-requirements" class="page">
+      <div class="card">
+        <div class="card-header">
+          <h2><span class="icon">📦</span>需求池</h2>
+          <div class="tools">
+            <select id="reqFilterStatus" onchange="loadRequirements()" style="padding:6px 10px;border:1px solid var(--border);border-radius:8px;font-size:13px">
+              <option value="">全部状态</option>
+              <option>待评审</option><option>开发中</option><option>测试中</option><option>已上线</option><option>已搁置</option>
+            </select>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>需求</th><th>描述</th><th>优先级</th><th>状态</th><th>来源</th><th>创建时间</th></tr></thead>
+            <tbody id="reqTable"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- ===== 任务看板 ===== -->
+    <div id="page-tasks" class="page">
+      <div class="card">
+        <div class="card-header">
+          <h2><span class="icon">🎯</span>任务看板</h2>
+          <div class="tools">
+            <button class="btn btn-primary btn-sm" onclick="openAddTask()">+ 手动添加任务</button>
+          </div>
+        </div>
+        <div class="task-board" id="taskBoard">
+          <div class="task-column">
+            <h3>📌 待办 <span class="count" id="countTodo">0</span></h3>
+            <div id="colTodo"></div>
+          </div>
+          <div class="task-column">
+            <h3>🔄 进行中 <span class="count" id="countDoing">0</span></h3>
+            <div id="colDoing"></div>
+          </div>
+          <div class="task-column">
+            <h3>✅ 已完成 <span class="count" id="countDone">0</span></h3>
+            <div id="colDone"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ===== 周报 ===== -->
+    <div id="page-weekly" class="page">
+      <div class="card">
+        <div class="card-header">
+          <h2><span class="icon">📊</span>AI 工作周报</h2>
+          <div class="report-controls">
+            <button class="btn btn-outline btn-sm" onclick="shiftWeek(-1)" style="padding:4px 10px;font-size:16px">‹</button>
+            <span id="weekLabel" style="font-size:14px;font-weight:600;min-width:220px;text-align:center"></span>
+            <button class="btn btn-outline btn-sm" onclick="shiftWeek(1)" style="padding:4px 10px;font-size:16px">›</button>
+            <button class="btn btn-outline btn-sm" onclick="goThisWeek()" style="margin-left:4px">本周</button>
+            <button class="btn btn-primary btn-sm" onclick="generateWeekly()">生成周报</button>
+          </div>
+        </div>
+        <div id="weeklyBody">
+          <div class="report-placeholder">
+            <span class="icon">📊</span>
+            <p>选择日期后点击"生成周报"<br>AI 将自动汇总该周的工作内容</p>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ===== 月报 ===== -->
+    <div id="page-monthly" class="page">
+      <div class="card">
+        <div class="card-header">
+          <h2><span class="icon">📈</span>AI 工作月报</h2>
+          <div class="report-controls">
+            <input type="month" id="monthlyMonth">
+            <button class="btn btn-primary btn-sm" onclick="generateMonthly()">生成月报</button>
+          </div>
+        </div>
+        <div id="monthlyBody">
+          <div class="report-placeholder">
+            <span class="icon">📈</span>
+            <p>选择月份后点击"生成月报"<br>AI 将自动汇总该月的工作内容</p>
+          </div>
+        </div>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<!-- ===== 编辑工作日志弹窗 ===== -->
+<div class="modal-overlay" id="editLogModal">
+  <div class="modal">
+    <h3>✏️ 编辑工作日志</h3>
+    <input type="hidden" id="editLogId">
+    <div class="modal-row">
+      <div class="modal-field" style="max-width:160px">
+        <label>日期</label>
+        <input type="date" id="editLogDate">
+      </div>
+      <div class="modal-field" style="max-width:150px">
+        <label>分类</label>
+        <select id="editLogCategory">
+          <option>需求分析</option><option>产品设计</option><option>项目管理</option>
+          <option>数据分析</option><option>沟通协调</option><option>用户调研</option>
+          <option>竞品分析</option><option>日常</option>
+        </select>
+      </div>
+      <div class="modal-field" style="max-width:100px">
+        <label>优先级</label>
+        <select id="editLogPriority">
+          <option>高</option><option>中</option><option>低</option>
+        </select>
+      </div>
+      <div class="modal-field" style="max-width:120px">
+        <label>状态</label>
+        <select id="editLogStatus">
+          <option>进行中</option><option>已完成</option><option>已搁置</option>
+        </select>
+      </div>
+    </div>
+    <div class="modal-row">
+      <div class="modal-field">
+        <label>工作内容</label>
+        <textarea id="editLogContent" rows="2"></textarea>
+      </div>
+    </div>
+    <div class="modal-row">
+      <div class="modal-field">
+        <label>关联需求</label>
+        <input type="text" id="editLogRequirement">
+      </div>
+      <div class="modal-field">
+        <label>备注</label>
+        <input type="text" id="editLogNote">
+      </div>
+    </div>
+    <div class="modal-actions" style="justify-content:space-between">
+      <button class="btn btn-sm btn-danger" onclick="deleteLogFromModal()">删除此记录</button>
+      <div style="display:flex;gap:10px">
+        <button class="btn-cancel" onclick="closeModal('editLogModal')">取消</button>
+        <button class="btn-save" onclick="saveLog()">保存修改</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ===== 需求详情弹窗 ===== -->
+<div class="modal-overlay" id="reqDetailModal">
+  <div class="modal">
+    <input type="hidden" id="reqDetailId">
+    <!-- 详情视图 -->
+    <div id="reqViewMode">
+      <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:16px">
+        <h3 style="margin:0;font-size:18px;line-height:1.4" id="reqViewTitle"></h3>
+        <div style="display:flex;gap:6px;flex-shrink:0;margin-left:12px">
+          <span class="tag" id="reqViewPriority"></span>
+          <span class="tag" id="reqViewStatus"></span>
+        </div>
+      </div>
+      <div style="margin-bottom:16px">
+        <div style="font-size:12px;color:var(--text-secondary);font-weight:600;margin-bottom:4px">需求描述</div>
+        <div id="reqViewDesc" style="font-size:14px;line-height:1.7;color:var(--text);background:#f8fafc;border-radius:8px;padding:12px;min-height:40px"></div>
+      </div>
+      <div style="display:flex;gap:24px;font-size:13px;color:var(--text-secondary);margin-bottom:4px">
+        <div><span style="font-weight:600">来源：</span><span id="reqViewSource"></span></div>
+        <div><span style="font-weight:600">创建时间：</span><span id="reqViewCreated"></span></div>
+      </div>
+      <div class="modal-actions" style="justify-content:space-between">
+        <button class="btn btn-sm btn-danger" onclick="deleteReqFromModal()">删除需求</button>
+        <div style="display:flex;gap:10px">
+          <button class="btn-cancel" onclick="closeModal('reqDetailModal')">关闭</button>
+          <button class="btn-save" onclick="switchReqToEdit()">编辑</button>
+        </div>
+      </div>
+    </div>
+    <!-- 编辑视图 -->
+    <div id="reqEditMode" style="display:none">
+      <h3>✏️ 编辑需求</h3>
+      <div class="modal-row">
+        <div class="modal-field">
+          <label>需求名称</label>
+          <input type="text" id="editReqTitle">
+        </div>
+        <div class="modal-field" style="max-width:100px">
+          <label>优先级</label>
+          <select id="editReqPriority">
+            <option>高</option><option>中</option><option>低</option>
+          </select>
+        </div>
+        <div class="modal-field" style="max-width:130px">
+          <label>状态</label>
+          <select id="editReqStatus">
+            <option>待评审</option><option>开发中</option><option>测试中</option><option>已上线</option><option>已搁置</option>
+          </select>
+        </div>
+      </div>
+      <div class="modal-row">
+        <div class="modal-field">
+          <label>需求描述</label>
+          <textarea id="editReqDesc" rows="3"></textarea>
+        </div>
+      </div>
+      <div class="modal-row">
+        <div class="modal-field">
+          <label>需求来源</label>
+          <input type="text" id="editReqSource">
+        </div>
+      </div>
+      <div class="modal-actions" style="justify-content:space-between">
+        <button class="btn btn-sm btn-danger" onclick="deleteReqFromModal()">删除需求</button>
+        <div style="display:flex;gap:10px">
+          <button class="btn-cancel" onclick="switchReqToView()">取消编辑</button>
+          <button class="btn-save" onclick="saveReq()">保存修改</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ===== 编辑/新增任务弹窗 ===== -->
+<div class="modal-overlay" id="editTaskModal">
+  <div class="modal">
+    <h3 id="taskModalTitle">✏️ 编辑任务</h3>
+    <input type="hidden" id="editTaskId">
+    <div class="modal-row">
+      <div class="modal-field">
+        <label>任务标题</label>
+        <input type="text" id="editTaskTitle" placeholder="用动词开头，如：编写XX文档">
+      </div>
+    </div>
+    <div class="modal-row">
+      <div class="modal-field">
+        <label>任务描述</label>
+        <textarea id="editTaskDesc" rows="2" placeholder="详细说明"></textarea>
+      </div>
+    </div>
+    <div class="modal-row">
+      <div class="modal-field" style="max-width:150px">
+        <label>分类</label>
+        <select id="editTaskCategory">
+          <option>需求分析</option><option>产品设计</option><option>项目管理</option>
+          <option>数据分析</option><option>沟通协调</option><option>用户调研</option>
+          <option>竞品分析</option><option>日常</option>
+        </select>
+      </div>
+      <div class="modal-field" style="max-width:100px">
+        <label>优先级</label>
+        <select id="editTaskPriority">
+          <option>高</option><option selected>中</option><option>低</option>
+        </select>
+      </div>
+      <div class="modal-field" style="max-width:120px">
+        <label>状态</label>
+        <select id="editTaskStatus">
+          <option>待办</option><option>进行中</option><option>已完成</option>
+        </select>
+      </div>
+      <div class="modal-field" style="max-width:160px">
+        <label>截止日期</label>
+        <input type="date" id="editTaskDue">
+      </div>
+    </div>
+    <div class="modal-row">
+      <div class="modal-field">
+        <label>关联需求</label>
+        <input type="text" id="editTaskReq" placeholder="如：用户中心改版">
+      </div>
+    </div>
+    <div class="modal-actions">
+      <button class="btn-cancel" onclick="closeModal('editTaskModal')">取消</button>
+      <button class="btn-save" onclick="saveTask()">保存</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ── 工具 ──────────────────────────────
+const $ = s => document.querySelector(s);
+const $$ = s => document.querySelectorAll(s);
+const api = async (url, opt) => { const r = await fetch(url, opt); return r.json(); };
+const today = () => new Date().toISOString().slice(0, 10);
+const thisMonth = () => new Date().toISOString().slice(0, 7);
+
+// ── 页面切换 ──────────────────────────
+$$('.sidebar nav a').forEach(a => {
+  a.addEventListener('click', e => {
+    e.preventDefault();
+    $$('.sidebar nav a').forEach(x => x.classList.remove('active'));
+    a.classList.add('active');
+    $$('.page').forEach(p => p.classList.remove('active'));
+    $(`#page-${a.dataset.page}`).classList.add('active');
+    const pg = a.dataset.page;
+    if (pg === 'input') loadRecentLogs();
+    if (pg === 'tasks') loadTasks();
+    if (pg === 'logs') loadAllLogs();
+    if (pg === 'requirements') loadRequirements();
+  });
+});
+
+// 初始化日期
+$('#monthlyMonth').value = thisMonth();
+
+// ── 自然周选择器 ──────────────────────
+let _weekMonday = getMonday(new Date());
+
+function getMonday(d) {
+  const dt = new Date(d);
+  const day = dt.getDay();
+  const diff = dt.getDate() - day + (day === 0 ? -6 : 1);
+  return new Date(dt.setDate(diff));
+}
+
+function formatDate(d) {
+  return d.toISOString().slice(0, 10);
+}
+
+function getWeekNumber(d) {
+  const oneJan = new Date(d.getFullYear(), 0, 1);
+  const days = Math.floor((d - oneJan) / 86400000);
+  return Math.ceil((days + oneJan.getDay() + 1) / 7);
+}
+
+function renderWeekLabel() {
+  const mon = new Date(_weekMonday);
+  const sun = new Date(mon);
+  sun.setDate(sun.getDate() + 6);
+  const wn = getWeekNumber(mon);
+  const label = `${mon.getFullYear()} 第${wn}周（${(mon.getMonth()+1)}.${mon.getDate()} ~ ${(sun.getMonth()+1)}.${sun.getDate()}）`;
+  $('#weekLabel').textContent = label;
+}
+
+function shiftWeek(offset) {
+  _weekMonday.setDate(_weekMonday.getDate() + offset * 7);
+  _weekMonday = getMonday(_weekMonday);
+  renderWeekLabel();
+}
+
+function goThisWeek() {
+  _weekMonday = getMonday(new Date());
+  renderWeekLabel();
+}
+
+renderWeekLabel();
+
+// ── Ctrl+Enter 快捷提交 ──────────────
+$('#mainInput').addEventListener('keydown', e => {
+  if (e.ctrlKey && e.key === 'Enter') { e.preventDefault(); submitInput(); }
+});
+
+// ══════════════════════════════════════
+// 核心：提交自然语言 → LLM 解析
+// ══════════════════════════════════════
+async function submitInput() {
+  const text = $('#mainInput').value.trim();
+  if (!text) return;
+
+  const btn = $('#btnSend');
+  btn.disabled = true;
+  btn.classList.add('loading');
+  $('#aiReply').classList.remove('show');
+
+  try {
+    const res = await api('/api/parse', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({ text })
+    });
+
+    if (res.ok) {
+      // 显示 AI 回复
+      $('#aiMessage').textContent = res.reply;
+      let badges = '';
+      if (res.logs_saved > 0) badges += `<span class="parsed-badge logs">📝 ${res.logs_saved} 条工作记录</span>`;
+      if (res.tasks_saved > 0) badges += `<span class="parsed-badge tasks">🎯 ${res.tasks_saved} 条任务已拆解</span>`;
+      if (res.reqs_saved > 0) badges += `<span class="parsed-badge reqs">📦 ${res.reqs_saved} 条新需求入池</span>`;
+      $('#parsedInfo').innerHTML = badges;
+      $('#aiReply').classList.add('show');
+      $('#mainInput').value = '';
+      loadRecentLogs();
+    } else {
+      alert(res.error || '解析失败，请重试');
+    }
+  } catch(e) {
+    alert('网络错误：' + e.message);
+  } finally {
+    btn.disabled = false;
+    btn.classList.remove('loading');
+  }
+}
+
+// ── 弹窗通用 ──────────────────────────
+function closeModal(id) { $(`#${id}`).classList.remove('show'); }
+// 点击蒙层关闭
+$$('.modal-overlay').forEach(el => {
+  el.addEventListener('click', e => { if (e.target === el) el.classList.remove('show'); });
+});
+// ESC 关闭
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape') $$('.modal-overlay.show').forEach(m => m.classList.remove('show'));
+});
+
+// ── 编辑工作日志 ──────────────────────
+function openEditLog(log) {
+  $('#editLogId').value = log.id;
+  $('#editLogDate').value = log.date;
+  $('#editLogCategory').value = log.category;
+  $('#editLogPriority').value = log.priority;
+  $('#editLogStatus').value = log.status;
+  $('#editLogContent').value = log.content;
+  $('#editLogRequirement').value = log.requirement || '';
+  $('#editLogNote').value = log.note || '';
+  $('#editLogModal').classList.add('show');
+}
+
+async function saveLog() {
+  const id = $('#editLogId').value;
+  await api(`/api/logs/${id}`, {
+    method: 'PUT', headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({
+      date: $('#editLogDate').value,
+      category: $('#editLogCategory').value,
+      priority: $('#editLogPriority').value,
+      status: $('#editLogStatus').value,
+      content: $('#editLogContent').value,
+      requirement: $('#editLogRequirement').value,
+      note: $('#editLogNote').value,
+    })
+  });
+  closeModal('editLogModal');
+  loadAllLogs();
+  loadRecentLogs();
+}
+
+// ── 需求详情 / 编辑 ──────────────────
+let _currentReq = null;
+
+function openReqDetail(req) {
+  _currentReq = req;
+  $('#reqDetailId').value = req.id;
+  // 填充详情视图
+  $('#reqViewTitle').textContent = req.title;
+  $('#reqViewPriority').textContent = req.priority;
+  $('#reqViewPriority').className = 'tag tag-' + req.priority;
+  $('#reqViewStatus').textContent = req.status;
+  $('#reqViewStatus').className = 'tag tag-' + req.status;
+  $('#reqViewDesc').textContent = req.description || '暂无描述';
+  $('#reqViewSource').textContent = req.source || '-';
+  $('#reqViewCreated').textContent = req.created_at || '-';
+  // 填充编辑表单（预备）
+  $('#editReqTitle').value = req.title;
+  $('#editReqPriority').value = req.priority;
+  $('#editReqStatus').value = req.status;
+  $('#editReqDesc').value = req.description || '';
+  $('#editReqSource').value = req.source || '';
+  // 默认显示详情视图
+  switchReqToView();
+  $('#reqDetailModal').classList.add('show');
+}
+
+function switchReqToEdit() {
+  $('#reqViewMode').style.display = 'none';
+  $('#reqEditMode').style.display = 'block';
+}
+
+function switchReqToView() {
+  $('#reqViewMode').style.display = 'block';
+  $('#reqEditMode').style.display = 'none';
+}
+
+async function saveReq() {
+  const id = $('#reqDetailId').value;
+  await api(`/api/requirements/${id}`, {
+    method: 'PUT', headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({
+      title: $('#editReqTitle').value,
+      priority: $('#editReqPriority').value,
+      status: $('#editReqStatus').value,
+      description: $('#editReqDesc').value,
+      source: $('#editReqSource').value,
+    })
+  });
+  closeModal('reqDetailModal');
+  loadRequirements();
+}
+
+async function deleteReqFromModal() {
+  const id = $('#reqDetailId').value;
+  if (!id) return;
+  if (!confirm('确定删除此需求？')) return;
+  await api(`/api/requirements/${id}`, {method: 'DELETE'});
+  closeModal('reqDetailModal');
+  loadRequirements();
+}
+
+// ── 最近记录 ──────────────────────────
+async function loadRecentLogs() {
+  const logs = await api('/api/logs');
+  const recent = logs.slice(0, 10);
+  $('#recentLogs').innerHTML = recent.length
+    ? recent.map(l => `<tr>
+        <td>${l.date}</td>
+        <td>${l.category}</td>
+        <td>${l.content}</td>
+        <td>${l.requirement || '-'}</td>
+        <td><span class="tag tag-${l.priority}">${l.priority}</span></td>
+        <td><span class="tag tag-${l.status}">${l.status}</span></td>
+      </tr>`).join('')
+    : '<tr><td colspan="6" class="empty">暂无记录，在上方输入今天的工作吧</td></tr>';
+}
+
+// ══════════════════════════════════════
+// 任务看板
+// ══════════════════════════════════════
+async function loadTasks() {
+  const tasks = await api('/api/tasks?parent_only=1');
+  window._allTasks = tasks;
+
+  const todo = tasks.filter(t => t.status === '待办');
+  const doing = tasks.filter(t => t.status === '进行中');
+  const done = tasks.filter(t => t.status === '已完成');
+
+  $('#countTodo').textContent = todo.length;
+  $('#countDoing').textContent = doing.length;
+  $('#countDone').textContent = done.length;
+
+  $('#colTodo').innerHTML = todo.length ? todo.map(t => renderTaskCard(t)).join('') : '<p class="empty" style="padding:20px;font-size:12px">暂无待办任务</p>';
+  $('#colDoing').innerHTML = doing.length ? doing.map(t => renderTaskCard(t)).join('') : '<p class="empty" style="padding:20px;font-size:12px">暂无进行中任务</p>';
+  $('#colDone').innerHTML = done.length ? done.map(t => renderTaskCard(t)).join('') : '<p class="empty" style="padding:20px;font-size:12px">暂无已完成任务</p>';
+}
+
+function renderTaskCard(t) {
+  const children = t.children || [];
+  const doneChildren = children.filter(c => c.status === '已完成').length;
+  const hasChildren = children.length > 0;
+  const progress = hasChildren ? Math.round(doneChildren / children.length * 100) : 0;
+
+  return `
+    <div class="task-card priority-${t.priority}">
+      <div class="task-title">${t.title}</div>
+      ${t.description ? `<div class="task-desc">${t.description}</div>` : ''}
+      <div class="task-meta">
+        <span class="tag tag-${t.priority}">${t.priority}</span>
+        ${t.category ? `<span>${t.category}</span>` : ''}
+        ${t.due_date ? `<span>📅 ${t.due_date}</span>` : ''}
+        ${t.requirement ? `<span>🔗 ${t.requirement}</span>` : ''}
+      </div>
+      ${hasChildren ? `
+        <div class="task-children">
+          <div style="font-size:11px;color:var(--text-secondary);margin-bottom:6px;display:flex;justify-content:space-between;align-items:center">
+            <span>子任务 ${doneChildren}/${children.length}</span>
+            <div style="width:60px;height:4px;background:var(--border);border-radius:2px;overflow:hidden">
+              <div style="width:${progress}%;height:100%;background:var(--success);border-radius:2px"></div>
+            </div>
+          </div>
+          ${children.map(c => `
+            <div class="task-child ${c.status === '已完成' ? 'done' : ''}">
+              <input type="checkbox" ${c.status === '已完成' ? 'checked' : ''} onchange="toggleTaskChild(${c.id}, this.checked)">
+              <span>${c.title}</span>
+            </div>
+          `).join('')}
+        </div>
+      ` : ''}
+      <div class="task-actions">
+        ${t.status !== '待办' ? `<button class="btn btn-sm btn-outline" onclick="moveTask(${t.id},'待办')">📌 待办</button>` : ''}
+        ${t.status !== '进行中' ? `<button class="btn btn-sm btn-outline" onclick="moveTask(${t.id},'进行中')">🔄 开始</button>` : ''}
+        ${t.status !== '已完成' ? `<button class="btn btn-sm btn-outline" onclick="moveTask(${t.id},'已完成')">✅ 完成</button>` : ''}
+        <button class="btn btn-sm btn-primary" onclick="openEditTask(${t.id})">编辑</button>
+        <button class="btn btn-sm btn-danger" onclick="deleteTask(${t.id})">删除</button>
+      </div>
+    </div>
+  `;
+}
+
+async function toggleTaskChild(childId, checked) {
+  await api(`/api/tasks/${childId}`, {
+    method: 'PUT', headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({ status: checked ? '已完成' : '待办' })
+  });
+  loadTasks();
+}
+
+async function moveTask(id, status) {
+  await api(`/api/tasks/${id}`, {
+    method: 'PUT', headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({ status })
+  });
+  loadTasks();
+}
+
+async function deleteTask(id) {
+  if (!confirm('确定删除该任务及其子任务？')) return;
+  await api(`/api/tasks/${id}`, { method: 'DELETE' });
+  loadTasks();
+}
+
+function openAddTask() {
+  $('#taskModalTitle').textContent = '➕ 新增任务';
+  $('#editTaskId').value = '';
+  $('#editTaskTitle').value = '';
+  $('#editTaskDesc').value = '';
+  $('#editTaskCategory').value = '日常';
+  $('#editTaskPriority').value = '中';
+  $('#editTaskStatus').value = '待办';
+  $('#editTaskDue').value = '';
+  $('#editTaskReq').value = '';
+  $('#editTaskModal').classList.add('show');
+}
+
+function openEditTask(id) {
+  const t = window._allTasks.find(x => x.id === id);
+  if (!t) return;
+  $('#taskModalTitle').textContent = '✏️ 编辑任务';
+  $('#editTaskId').value = t.id;
+  $('#editTaskTitle').value = t.title;
+  $('#editTaskDesc').value = t.description || '';
+  $('#editTaskCategory').value = t.category || '日常';
+  $('#editTaskPriority').value = t.priority;
+  $('#editTaskStatus').value = t.status;
+  $('#editTaskDue').value = t.due_date || '';
+  $('#editTaskReq').value = t.requirement || '';
+  $('#editTaskModal').classList.add('show');
+}
+
+async function saveTask() {
+  const id = $('#editTaskId').value;
+  const data = {
+    title: $('#editTaskTitle').value.trim(),
+    description: $('#editTaskDesc').value,
+    category: $('#editTaskCategory').value,
+    priority: $('#editTaskPriority').value,
+    status: $('#editTaskStatus').value,
+    due_date: $('#editTaskDue').value,
+    requirement: $('#editTaskReq').value,
+  };
+  if (!data.title) return alert('请输入任务标题');
+
+  if (id) {
+    await api(`/api/tasks/${id}`, {
+      method: 'PUT', headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify(data)
+    });
+  } else {
+    await api('/api/tasks', {
+      method: 'POST', headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify(data)
+    });
+  }
+  closeModal('editTaskModal');
+  loadTasks();
+}
+
+// ── 全部日志 ──────────────────────────
+async function loadAllLogs() {
+  const from = $('#filterFrom').value;
+  const to = $('#filterTo').value;
+  const cat = $('#filterCategory').value;
+  let url = '/api/logs?';
+  if (from) url += `from=${from}&`;
+  if (to) url += `to=${to}&`;
+  if (cat) url += `category=${cat}&`;
+  const logs = await api(url);
+  // 存到全局以便编辑时取数据
+  window._allLogs = logs;
+  $('#allLogsTable').innerHTML = logs.length
+    ? logs.map((l, i) => `<tr>
+        <td>${l.date}</td>
+        <td>${l.category}</td>
+        <td>${l.content}</td>
+        <td>${l.requirement || '-'}</td>
+        <td><span class="tag tag-${l.priority}">${l.priority}</span></td>
+        <td><span class="tag tag-${l.status}">${l.status}</span></td>
+        <td>${l.note || '-'}</td>
+        <td class="actions">
+          <button class="btn btn-sm btn-primary" onclick="openEditLog(window._allLogs[${i}])">编辑</button>
+          <button class="btn btn-sm btn-outline" onclick="toggleLog(${l.id},'${l.status}')">${l.status==='已完成'?'↩ 重开':'✓ 完成'}</button>
+        </td>
+      </tr>`).join('')
+    : '<tr><td colspan="8" class="empty">暂无记录</td></tr>';
+}
+
+async function toggleLog(id, current) {
+  await api(`/api/logs/${id}`, {
+    method: 'PUT', headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({status: current === '已完成' ? '进行中' : '已完成'})
+  });
+  loadAllLogs();
+}
+
+async function deleteLog(id) {
+  if (!confirm('确定删除？')) return;
+  await api(`/api/logs/${id}`, {method: 'DELETE'});
+  loadAllLogs();
+  loadRecentLogs();
+}
+
+async function deleteLogFromModal() {
+  const id = $('#editLogId').value;
+  if (!id) return;
+  if (!confirm('确定删除此条工作记录？')) return;
+  await api(`/api/logs/${id}`, {method: 'DELETE'});
+  closeModal('editLogModal');
+  loadAllLogs();
+  loadRecentLogs();
+}
+
+// ── 需求列表 ──────────────────────────
+async function loadRequirements() {
+  const status = $('#reqFilterStatus').value;
+  const reqs = await api(`/api/requirements?status=${status}`);
+  window._allReqs = reqs;
+  $('#reqTable').innerHTML = reqs.length
+    ? reqs.map((r, i) => `<tr style="cursor:pointer" onclick="openReqDetail(window._allReqs[${i}])">
+        <td><strong>${r.title}</strong></td>
+        <td style="max-width:280px">${r.description || '-'}</td>
+        <td><span class="tag tag-${r.priority}">${r.priority}</span></td>
+        <td><span class="tag tag-${r.status}">${r.status}</span></td>
+        <td>${r.source || '-'}</td>
+        <td style="white-space:nowrap">${r.created_at}</td>
+      </tr>`).join('')
+    : '<tr><td colspan="6" class="empty">需求池为空，记录工作时提到的需求会自动归入</td></tr>';
+}
+
+// ══════════════════════════════════════
+// 周报 / 月报：LLM 流式生成
+// ══════════════════════════════════════
+async function generateWeekly() {
+  const date = formatDate(_weekMonday);
+  const data = await api(`/api/report/weekly?date=${date}`);
+  if (!data.logs.length) {
+    $('#weeklyBody').innerHTML = '<div class="report-placeholder"><span class="icon">📭</span><p>该周暂无工作记录</p></div>';
+    return;
+  }
+  // 先显示统计概览
+  renderStats('weeklyBody', data);
+  // 再用 LLM 流式生成报告
+  await streamReport('weeklyBody', {
+    type: 'weekly', period: data.period,
+    logs: data.logs, requirements: data.requirements
+  });
+}
+
+async function generateMonthly() {
+  const month = $('#monthlyMonth').value || thisMonth();
+  const data = await api(`/api/report/monthly?month=${month}`);
+  if (!data.logs.length) {
+    $('#monthlyBody').innerHTML = '<div class="report-placeholder"><span class="icon">📭</span><p>该月暂无工作记录</p></div>';
+    return;
+  }
+  renderStats('monthlyBody', data);
+  await streamReport('monthlyBody', {
+    type: 'monthly', period: data.period,
+    logs: data.logs, requirements: data.requirements
+  });
+}
+
+function renderStats(containerId, data) {
+  const { summary } = data;
+  $(`#${containerId}`).innerHTML = `
+    <div class="stats">
+      <div class="stat-box"><div class="num">${summary.total}</div><div class="label">总工作项</div></div>
+      ${Object.entries(summary.by_category).map(([k,v]) => `<div class="stat-box"><div class="num">${v}</div><div class="label">${k}</div></div>`).join('')}
+    </div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px">
+      ${Object.entries(summary.by_status).map(([k,v]) => `<span class="tag tag-${k}" style="font-size:12px;padding:4px 12px">${k}：${v}</span>`).join('')}
+    </div>
+    <div class="report-body" id="${containerId}-report" style="border-top:1px solid var(--border);padding-top:16px">
+      <p style="color:var(--text-secondary)">⏳ AI 正在生成报告…</p>
+    </div>
+    <div class="report-actions" id="${containerId}-actions" style="display:none">
+      <button class="btn btn-success btn-sm" onclick="copyReport('${containerId}-report')">📋 复制报告</button>
+    </div>
+  `;
+}
+
+async function streamReport(containerId, payload) {
+  const reportEl = $(`#${containerId}-report`);
+  const actionsEl = $(`#${containerId}-actions`);
+  reportEl.innerHTML = '';
+  let fullText = '';
+
+  try {
+    const resp = await fetch('/api/report/generate', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify(payload)
+    });
+
+    const reader = resp.body.getReader();
+    const decoder = new TextDecoder();
+    let buffer = '';
+
+    while (true) {
+      const {done, value} = await reader.read();
+      if (done) break;
+      buffer += decoder.decode(value, {stream: true});
+
+      const lines = buffer.split('\n');
+      buffer = lines.pop();  // 保留未完成的行
+
+      for (const line of lines) {
+        if (line.startsWith('data: ')) {
+          const data = line.slice(6);
+          if (data === '[DONE]') break;
+          try {
+            const parsed = JSON.parse(data);
+            if (parsed.content) {
+              fullText += parsed.content;
+              reportEl.innerHTML = renderMarkdown(fullText);
+            }
+            if (parsed.error) {
+              reportEl.innerHTML += `<p style="color:var(--danger)">错误：${parsed.error}</p>`;
+            }
+          } catch(e) {}
+        }
+      }
+    }
+    actionsEl.style.display = 'flex';
+  } catch(e) {
+    reportEl.innerHTML = `<p style="color:var(--danger)">生成失败：${e.message}</p>`;
+  }
+}
+
+// 简易 Markdown 渲染
+function renderMarkdown(text) {
+  return text
+    .replace(/^### (.+)$/gm, '<h3>$1</h3>')
+    .replace(/^## (.+)$/gm, '<h2>$1</h2>')
+    .replace(/^# (.+)$/gm, '<h1>$1</h1>')
+    .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
+    .replace(/\*(.+?)\*/g, '<em>$1</em>')
+    .replace(/^> (.+)$/gm, '<blockquote>$1</blockquote>')
+    .replace(/^- (.+)$/gm, '<li>$1</li>')
+    .replace(/^(\d+)\. (.+)$/gm, '<li>$2</li>')
+    .replace(/(<li>.*<\/li>)/gs, '<ul>$1</ul>')
+    .replace(/<\/ul>\s*<ul>/g, '')
+    .replace(/\n\n/g, '<br><br>')
+    .replace(/\|(.+)\|/g, (match) => {
+      const cells = match.split('|').filter(c => c.trim());
+      if (cells.every(c => /^[-:]+$/.test(c.trim()))) return '';
+      return '<tr>' + cells.map(c => `<td>${c.trim()}</td>`).join('') + '</tr>';
+    });
+}
+
+function copyReport(elId) {
+  const el = $(`#${elId}`);
+  const text = el.innerText;
+  navigator.clipboard.writeText(text).then(() => {
+    const btn = el.parentElement.querySelector('.btn-success');
+    if (btn) { btn.textContent = '✅ 已复制'; setTimeout(() => btn.textContent = '📋 复制报告', 2000); }
+  });
+}
+
+// ── 初始加载 ──────────────────────────
+loadRecentLogs();
+</script>
+</body>
+</html>
