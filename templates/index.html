@@ -262,7 +262,7 @@ tr:hover td{background:#f8fafc}
         <h2>今天做了什么？</h2>
         <p>自然语言输入，AI 自动拆解为工作日志和需求列表</p>
         <div class="input-box">
-          <textarea id="mainInput" placeholder="例如：&#10;• 上午和开发对了用户中心改版的接口方案，调整了3个字段&#10;• 下午写完了积分体系的PRD，优先级比较高，下周评审&#10;• 晚上分析了一下竞品的会员体系，整理了竞品分析文档&#10;• 还有个新需求：运营希望加一个活动弹窗配置后台"></textarea>
+          <textarea id="mainInput" placeholder="输入内容"></textarea>
           <div class="input-bottom">
             <span class="input-tips">按 Ctrl+Enter 快速提交</span>
             <button class="btn-send" id="btnSend" onclick="submitInput()">
@@ -277,6 +277,43 @@ tr:hover td{background:#f8fafc}
         <div class="avatar"><span>🤖</span><strong>AI 助手</strong></div>
         <div class="message" id="aiMessage"></div>
         <div class="parsed-info" id="parsedInfo"></div>
+      </div>
+
+      <!-- 确认编辑后保存：解析结果可编辑，确认后再写入 -->
+      <div class="card" id="parseReviewCard" style="display:none">
+        <div class="card-header">
+          <h2><span class="icon">✏️</span>确认后保存</h2>
+          <div class="tools">
+            <button class="btn btn-primary btn-sm" onclick="confirmParseSave()">确认保存</button>
+            <button class="btn btn-outline btn-sm" onclick="discardParseReview()">放弃</button>
+          </div>
+        </div>
+        <p style="font-size:13px;color:var(--text-secondary);margin-bottom:14px">请核对并编辑下方内容，点击「确认保存」写入工作日志与需求池。</p>
+        <div class="table-wrap" style="margin-bottom:16px">
+          <h3 style="font-size:13px;font-weight:700;color:var(--text-secondary);margin-bottom:8px">📝 工作日志</h3>
+          <table>
+            <thead><tr><th>日期</th><th>分类</th><th>内容</th><th>关联需求</th><th>优先级</th><th>状态</th><th>备注</th><th></th></tr></thead>
+            <tbody id="parseReviewLogs"></tbody>
+          </table>
+        </div>
+        <div class="table-wrap" style="margin-bottom:16px">
+          <h3 style="font-size:13px;font-weight:700;color:var(--text-secondary);margin-bottom:8px">🎯 任务</h3>
+          <table>
+            <thead><tr><th>标题</th><th>描述</th><th>分类</th><th>优先级</th><th>状态</th><th>截止日</th><th>关联需求</th><th>父任务</th><th></th></tr></thead>
+            <tbody id="parseReviewTasks"></tbody>
+          </table>
+        </div>
+        <div class="table-wrap" style="margin-bottom:16px">
+          <h3 style="font-size:13px;font-weight:700;color:var(--text-secondary);margin-bottom:8px">📦 需求</h3>
+          <table>
+            <thead><tr><th>名称</th><th>描述</th><th>优先级</th><th>状态</th><th>来源</th><th>项目组</th><th></th></tr></thead>
+            <tbody id="parseReviewReqs"></tbody>
+          </table>
+        </div>
+        <div style="display:flex;gap:10px;padding-top:8px">
+          <button class="btn btn-primary btn-sm" onclick="confirmParseSave()">确认保存</button>
+          <button class="btn btn-outline btn-sm" onclick="discardParseReview()">放弃</button>
+        </div>
       </div>
 
       <!-- 数据看板 -->
@@ -310,6 +347,10 @@ tr:hover td{background:#f8fafc}
               <option>需求分析</option><option>产品设计</option><option>项目管理</option>
               <option>数据分析</option><option>沟通协调</option><option>用户调研</option>
               <option>竞品分析</option><option>日常</option>
+            </select>
+            <select id="filterStatus" style="padding:6px 10px;border:1px solid var(--border);border-radius:8px;font-size:13px">
+              <option value="">全部状态</option>
+              <option>进行中</option><option>已完成</option><option>已搁置</option>
             </select>
             <button class="btn btn-primary btn-sm" onclick="loadAllLogs()">筛选</button>
           </div>
@@ -353,6 +394,16 @@ tr:hover td{background:#f8fafc}
         <div class="card-header">
           <h2><span class="icon">🎯</span>任务看板</h2>
           <div class="tools">
+            <label style="display:inline-flex;align-items:center;gap:6px;font-size:13px;color:var(--text-secondary)">
+              周
+              <input type="week" id="taskWeekFilter" onchange="onTaskWeekChange(); loadTasks()" style="padding:6px 10px;border:1px solid var(--border);border-radius:8px;font-size:13px">
+            </label>
+            <label style="display:inline-flex;align-items:center;gap:6px;font-size:13px;color:var(--text-secondary)">
+              月份
+              <input type="month" id="taskMonthFilter" onchange="onTaskMonthChange(); loadTasks()" style="padding:6px 10px;border:1px solid var(--border);border-radius:8px;font-size:13px">
+            </label>
+            <button class="btn btn-outline btn-sm" onclick="setTaskThisWeek(); loadTasks()" title="本周">本周</button>
+            <button class="btn btn-outline btn-sm" onclick="clearTaskTimeRange(); loadTasks()" title="显示全部">全部</button>
             <button class="btn btn-primary btn-sm" onclick="openAddTask()">+ 手动添加任务</button>
           </div>
         </div>
@@ -383,6 +434,13 @@ tr:hover td{background:#f8fafc}
             <span id="weekLabel" style="font-size:14px;font-weight:600;min-width:220px;text-align:center"></span>
             <button class="btn btn-outline btn-sm" onclick="shiftWeek(1)" style="padding:4px 10px;font-size:16px">›</button>
             <button class="btn btn-outline btn-sm" onclick="goThisWeek()" style="margin-left:4px">本周</button>
+            <label style="display:inline-flex;align-items:center;gap:6px;font-size:13px;color:var(--text-secondary)">
+              报告风格
+              <select id="weeklyReportPrompt" style="padding:6px 10px;border:1px solid var(--border);border-radius:8px;font-size:13px">
+                <option value="smart">模块化产品周报</option>
+                <option value="modular">双版输出（正式+极简）</option>
+              </select>
+            </label>
             <button class="btn btn-primary btn-sm" onclick="generateWeekly()">生成周报</button>
           </div>
         </div>
@@ -402,6 +460,13 @@ tr:hover td{background:#f8fafc}
           <h2><span class="icon">📈</span>AI 工作月报</h2>
           <div class="report-controls">
             <input type="month" id="monthlyMonth">
+            <label style="display:inline-flex;align-items:center;gap:6px;font-size:13px;color:var(--text-secondary)">
+              报告风格
+              <select id="monthlyReportPrompt" style="padding:6px 10px;border:1px solid var(--border);border-radius:8px;font-size:13px">
+                <option value="smart">模块化产品月报</option>
+                <option value="modular">双版输出（正式+极简）</option>
+              </select>
+            </label>
             <button class="btn btn-primary btn-sm" onclick="generateMonthly()">生成月报</button>
           </div>
         </div>
@@ -661,9 +726,31 @@ tr:hover td{background:#f8fafc}
 // ── 工具 ──────────────────────────────
 const $ = s => document.querySelector(s);
 const $$ = s => document.querySelectorAll(s);
-const api = async (url, opt) => { const r = await fetch(url, opt); return r.json(); };
 const today = () => new Date().toISOString().slice(0, 10);
 const thisMonth = () => new Date().toISOString().slice(0, 7);
+
+// 防止 XSS：将用户/API 内容插入 innerHTML 前转义
+function escapeHtml(str) {
+  if (str == null) return '';
+  const s = String(str);
+  const div = document.createElement('div');
+  div.textContent = s;
+  return div.innerHTML;
+}
+
+async function api(url, opt) {
+  const r = await fetch(url, opt);
+  const text = await r.text();
+  let data;
+  try {
+    data = text ? JSON.parse(text) : {};
+  } catch (e) {
+    if (!r.ok) throw new Error(r.statusText || '请求失败');
+    throw new Error('服务器返回格式错误');
+  }
+  if (!r.ok) throw new Error(data.error || data.message || `请求失败 ${r.status}`);
+  return data;
+}
 
 // ── 页面切换 ──────────────────────────
 function switchToPage(pg) {
@@ -743,6 +830,125 @@ $('#mainInput').addEventListener('keydown', e => {
 // ══════════════════════════════════════
 // 核心：提交自然语言 → LLM 解析
 // ══════════════════════════════════════
+const CATEGORIES = ['需求分析','产品设计','项目管理','数据分析','沟通协调','用户调研','竞品分析','日常'];
+const PRIORITIES = ['高','中','低'];
+const LOG_STATUSES = ['进行中','已完成','已搁置'];
+const TASK_STATUSES = ['待办','进行中','已完成'];
+const REQ_STATUSES = ['待评审','开发中','测试中','已上线','已搁置'];
+
+function selectOptions(opts, selected) {
+  return opts.map(o => `<option value="${escapeHtml(o)}" ${o === (selected || '') ? 'selected' : ''}>${escapeHtml(o)}</option>`).join('');
+}
+
+function renderParseReview() {
+  const p = window._pendingParsed;
+  if (!p) return;
+  const logs = p.work_logs || [];
+  const tasks = p.tasks || [];
+  const reqs = p.requirements || [];
+
+  $('#parseReviewLogs').innerHTML = logs.map((l, i) => `
+    <tr data-type="log">
+      <td><input type="date" value="${escapeHtml(l.date||'')}" class="parse-inp" data-field="date" style="width:100%;padding:4px 6px;font-size:12px;border:1px solid var(--border);border-radius:6px"></td>
+      <td><select class="parse-sel" data-field="category" style="padding:4px 6px;font-size:12px;min-width:80px">${selectOptions(CATEGORIES, l.category)}</select></td>
+      <td><input type="text" value="${escapeHtml(l.content||'')}" class="parse-inp" data-field="content" placeholder="内容" style="width:100%;min-width:120px;padding:4px 6px;font-size:12px;border:1px solid var(--border);border-radius:6px"></td>
+      <td><input type="text" value="${escapeHtml(l.requirement||'')}" class="parse-inp" data-field="requirement" placeholder="关联需求" style="width:100%;min-width:80px;padding:4px 6px;font-size:12px;border:1px solid var(--border);border-radius:6px"></td>
+      <td><select class="parse-sel" data-field="priority" style="padding:4px 6px;font-size:12px">${selectOptions(PRIORITIES, l.priority)}</select></td>
+      <td><select class="parse-sel" data-field="status" style="padding:4px 6px;font-size:12px">${selectOptions(LOG_STATUSES, l.status)}</select></td>
+      <td><input type="text" value="${escapeHtml(l.note||'')}" class="parse-inp" data-field="note" placeholder="备注" style="width:100%;min-width:80px;padding:4px 6px;font-size:12px;border:1px solid var(--border);border-radius:6px"></td>
+      <td><button type="button" class="btn btn-sm btn-danger" onclick="removeParseReviewRow(this)">删</button></td>
+    </tr>`).join('') || '<tr><td colspan="8" class="empty" style="font-size:12px">无</td></tr>';
+
+  $('#parseReviewTasks').innerHTML = tasks.map((t, i) => `
+    <tr data-type="task">
+      <td><input type="text" value="${escapeHtml(t.title||'')}" class="parse-inp" data-field="title" placeholder="标题" style="width:100%;min-width:100px;padding:4px 6px;font-size:12px;border:1px solid var(--border);border-radius:6px"></td>
+      <td><input type="text" value="${escapeHtml(t.description||'')}" class="parse-inp" data-field="description" placeholder="描述" style="width:100%;min-width:80px;padding:4px 6px;font-size:12px;border:1px solid var(--border);border-radius:6px"></td>
+      <td><select class="parse-sel" data-field="category" style="padding:4px 6px;font-size:12px;min-width:80px">${selectOptions(CATEGORIES, t.category)}</select></td>
+      <td><select class="parse-sel" data-field="priority" style="padding:4px 6px;font-size:12px">${selectOptions(PRIORITIES, t.priority)}</select></td>
+      <td><select class="parse-sel" data-field="status" style="padding:4px 6px;font-size:12px">${selectOptions(TASK_STATUSES, t.status)}</select></td>
+      <td><input type="date" value="${escapeHtml(t.due_date||'')}" class="parse-inp" data-field="due_date" style="width:100%;padding:4px 6px;font-size:12px;border:1px solid var(--border);border-radius:6px"></td>
+      <td><input type="text" value="${escapeHtml(t.requirement||'')}" class="parse-inp" data-field="requirement" style="width:100%;min-width:80px;padding:4px 6px;font-size:12px;border:1px solid var(--border);border-radius:6px"></td>
+      <td><input type="text" value="${escapeHtml(t.parent_title||'')}" class="parse-inp" data-field="parent_title" placeholder="父任务标题" style="width:100%;min-width:80px;padding:4px 6px;font-size:12px;border:1px solid var(--border);border-radius:6px"></td>
+      <td><button type="button" class="btn btn-sm btn-danger" onclick="removeParseReviewRow(this)">删</button></td>
+    </tr>`).join('') || '<tr><td colspan="9" class="empty" style="font-size:12px">无</td></tr>';
+
+  $('#parseReviewReqs').innerHTML = reqs.map((r, i) => `
+    <tr data-type="req">
+      <td><input type="text" value="${escapeHtml(r.title||'')}" class="parse-inp" data-field="title" placeholder="需求名称" style="width:100%;min-width:100px;padding:4px 6px;font-size:12px;border:1px solid var(--border);border-radius:6px"></td>
+      <td><input type="text" value="${escapeHtml(r.description||'')}" class="parse-inp" data-field="description" placeholder="描述" style="width:100%;min-width:80px;padding:4px 6px;font-size:12px;border:1px solid var(--border);border-radius:6px"></td>
+      <td><select class="parse-sel" data-field="priority" style="padding:4px 6px;font-size:12px">${selectOptions(PRIORITIES, r.priority)}</select></td>
+      <td><select class="parse-sel" data-field="status" style="padding:4px 6px;font-size:12px">${selectOptions(REQ_STATUSES, r.status)}</select></td>
+      <td><input type="text" value="${escapeHtml(r.source||'')}" class="parse-inp" data-field="source" style="width:100%;min-width:80px;padding:4px 6px;font-size:12px;border:1px solid var(--border);border-radius:6px"></td>
+      <td><input type="text" value="${escapeHtml(r.project||'')}" class="parse-inp" data-field="project" style="width:100%;min-width:80px;padding:4px 6px;font-size:12px;border:1px solid var(--border);border-radius:6px"></td>
+      <td><button type="button" class="btn btn-sm btn-danger" onclick="removeParseReviewRow(this)">删</button></td>
+    </tr>`).join('') || '<tr><td colspan="7" class="empty" style="font-size:12px">无</td></tr>';
+}
+
+function removeParseReviewRow(btn) {
+  btn.closest('tr').remove();
+}
+
+function collectParsedFromReview() {
+  const work_logs = [];
+  $$('#parseReviewLogs tr[data-type=log]').forEach(tr => {
+    const r = {};
+    tr.querySelectorAll('[data-field]').forEach(el => {
+      r[el.dataset.field] = el.tagName === 'SELECT' ? el.value : (el.value || '').trim();
+    });
+    if (r.content) work_logs.push(r);
+  });
+  const tasks = [];
+  $$('#parseReviewTasks tr[data-type=task]').forEach(tr => {
+    const r = {};
+    tr.querySelectorAll('[data-field]').forEach(el => {
+      r[el.dataset.field] = el.tagName === 'SELECT' ? el.value : (el.value || '').trim();
+    });
+    if (r.title) tasks.push(r);
+  });
+  const requirements = [];
+  $$('#parseReviewReqs tr[data-type=req]').forEach(tr => {
+    const r = {};
+    tr.querySelectorAll('[data-field]').forEach(el => {
+      r[el.dataset.field] = el.tagName === 'SELECT' ? el.value : (el.value || '').trim();
+    });
+    if (r.title) requirements.push(r);
+  });
+  return { work_logs, tasks, requirements };
+}
+
+async function confirmParseSave() {
+  const parsed = collectParsedFromReview();
+  if (!parsed.work_logs.length && !parsed.tasks.length && !parsed.requirements.length) {
+    alert('没有可保存的内容，请至少保留一条工作日志、任务或需求');
+    return;
+  }
+  try {
+    const res = await api('/api/parse/save', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({ raw_input: window._pendingRawInput || '', parsed })
+    });
+    if (res.ok) {
+      $('#parseReviewCard').style.display = 'none';
+      window._pendingParsed = null;
+      window._pendingRawInput = null;
+      $('#parsedInfo').innerHTML = `<span class="parsed-badge logs">📝 ${res.logs_saved || 0} 条已保存</span><span class="parsed-badge tasks">🎯 ${res.tasks_saved || 0} 条任务</span><span class="parsed-badge reqs">📦 ${res.reqs_saved || 0} 条需求</span>`;
+      loadRecentLogs();
+      loadDashboard();
+    } else {
+      alert(res.error || '保存失败');
+    }
+  } catch (e) {
+    alert('保存失败：' + e.message);
+  }
+}
+
+function discardParseReview() {
+  $('#parseReviewCard').style.display = 'none';
+  window._pendingParsed = null;
+  window._pendingRawInput = null;
+}
+
 async function submitInput() {
   const text = $('#mainInput').value.trim();
   if (!text) return;
@@ -751,26 +957,34 @@ async function submitInput() {
   btn.disabled = true;
   btn.classList.add('loading');
   $('#aiReply').classList.remove('show');
+  $('#parseReviewCard').style.display = 'none';
 
   try {
     const res = await api('/api/parse', {
       method: 'POST',
       headers: {'Content-Type': 'application/json'},
-      body: JSON.stringify({ text })
+      body: JSON.stringify({ text, save: false })
     });
 
     if (res.ok) {
-      // 显示 AI 回复
       $('#aiMessage').textContent = res.reply;
+      const p = res.parsed || {};
+      const logs = (p.work_logs || []).length;
+      const tasks = (p.tasks || []).length;
+      const reqs = (p.requirements || []).length;
       let badges = '';
-      if (res.logs_saved > 0) badges += `<span class="parsed-badge logs">📝 ${res.logs_saved} 条工作记录</span>`;
-      if (res.tasks_saved > 0) badges += `<span class="parsed-badge tasks">🎯 ${res.tasks_saved} 条任务已拆解</span>`;
-      if (res.reqs_saved > 0) badges += `<span class="parsed-badge reqs">📦 ${res.reqs_saved} 条新需求入池</span>`;
-      $('#parsedInfo').innerHTML = badges;
+      if (logs) badges += `<span class="parsed-badge logs">📝 ${logs} 条工作记录</span>`;
+      if (tasks) badges += `<span class="parsed-badge tasks">🎯 ${tasks} 条任务</span>`;
+      if (reqs) badges += `<span class="parsed-badge reqs">📦 ${reqs} 条需求</span>`;
+      if (logs || tasks || reqs) badges += ' <span style="font-size:12px;color:var(--text-secondary)">请下方确认编辑后保存</span>';
+      $('#parsedInfo').innerHTML = badges || '';
       $('#aiReply').classList.add('show');
       $('#mainInput').value = '';
-      loadRecentLogs();
-      loadDashboard();
+
+      window._pendingRawInput = text;
+      window._pendingParsed = p;
+      renderParseReview();
+      $('#parseReviewCard').style.display = 'block';
     } else {
       alert(res.error || '解析失败，请重试');
     }
@@ -828,7 +1042,7 @@ async function refreshLogReqSelect(currentVal) {
   const reqs = await api('/api/requirements');
   const sel = $('#editLogRequirement');
   sel.innerHTML = '<option value="">无</option>' + reqs.map(r =>
-    `<option value="${r.title}" ${r.title === currentVal ? 'selected' : ''}>${r.title}${r.project ? ' (' + r.project + ')' : ''}</option>`
+    `<option value="${escapeHtml(r.title)}" ${r.title === currentVal ? 'selected' : ''}>${escapeHtml(r.title)}${r.project ? ' (' + escapeHtml(r.project) + ')' : ''}</option>`
   ).join('');
 }
 
@@ -943,12 +1157,12 @@ async function loadRecentLogs() {
   const recent = logs.slice(0, 10);
   $('#recentLogs').innerHTML = recent.length
     ? recent.map(l => `<tr>
-        <td>${l.date}</td>
-        <td>${l.category}</td>
-        <td>${l.content}</td>
-        <td>${l.requirement || '-'}</td>
-        <td><span class="tag tag-${l.priority}">${l.priority}</span></td>
-        <td><span class="tag tag-${l.status}">${l.status}</span></td>
+        <td>${escapeHtml(l.date)}</td>
+        <td>${escapeHtml(l.category)}</td>
+        <td>${escapeHtml(l.content)}</td>
+        <td>${escapeHtml(l.requirement || '-')}</td>
+        <td><span class="tag tag-${l.priority}">${escapeHtml(l.priority)}</span></td>
+        <td><span class="tag tag-${l.status}">${escapeHtml(l.status)}</span></td>
       </tr>`).join('')
     : '<tr><td colspan="6" class="empty">暂无记录，在上方输入今天的工作吧</td></tr>';
 }
@@ -956,8 +1170,40 @@ async function loadRecentLogs() {
 // ══════════════════════════════════════
 // 任务看板
 // ══════════════════════════════════════
+function getISOWeek(d) {
+  const date = new Date(d);
+  date.setHours(0, 0, 0, 0);
+  date.setDate(date.getDate() + 4 - (date.getDay() || 7));
+  const jan1 = new Date(date.getFullYear(), 0, 1);
+  const weekNo = Math.ceil((((date - jan1) / 86400000) + 1) / 7);
+  return date.getFullYear() + '-W' + String(weekNo).padStart(2, '0');
+}
+
+function onTaskWeekChange() {
+  $('#taskMonthFilter').value = '';
+}
+
+function onTaskMonthChange() {
+  $('#taskWeekFilter').value = '';
+}
+
+function setTaskThisWeek() {
+  $('#taskWeekFilter').value = getISOWeek(new Date());
+  $('#taskMonthFilter').value = '';
+}
+
+function clearTaskTimeRange() {
+  $('#taskWeekFilter').value = '';
+  $('#taskMonthFilter').value = '';
+}
+
 async function loadTasks() {
-  const tasks = await api('/api/tasks?parent_only=1');
+  const week = $('#taskWeekFilter').value;
+  const month = $('#taskMonthFilter').value;
+  let url = '/api/tasks?parent_only=1';
+  if (week) url += '&week=' + encodeURIComponent(week);
+  else if (month) url += '&month=' + encodeURIComponent(month);
+  const tasks = await api(url);
   window._allTasks = tasks;
 
   const todo = tasks.filter(t => t.status === '待办');
@@ -981,13 +1227,13 @@ function renderTaskCard(t) {
 
   return `
     <div class="task-card priority-${t.priority}">
-      <div class="task-title">${t.title}</div>
-      ${t.description ? `<div class="task-desc">${t.description}</div>` : ''}
+      <div class="task-title">${escapeHtml(t.title)}</div>
+      ${t.description ? `<div class="task-desc">${escapeHtml(t.description)}</div>` : ''}
       <div class="task-meta">
-        <span class="tag tag-${t.priority}">${t.priority}</span>
-        ${t.category ? `<span>${t.category}</span>` : ''}
-        ${t.due_date ? `<span>📅 ${t.due_date}</span>` : ''}
-        ${t.requirement ? `<span>🔗 ${t.requirement}</span>` : ''}
+        <span class="tag tag-${t.priority}">${escapeHtml(t.priority)}</span>
+        ${t.category ? `<span>${escapeHtml(t.category)}</span>` : ''}
+        ${t.due_date ? `<span>📅 ${escapeHtml(t.due_date)}</span>` : ''}
+        ${t.requirement ? `<span>🔗 ${escapeHtml(t.requirement)}</span>` : ''}
       </div>
       ${hasChildren ? `
         <div class="task-children">
@@ -1000,7 +1246,7 @@ function renderTaskCard(t) {
           ${children.map(c => `
             <div class="task-child ${c.status === '已完成' ? 'done' : ''}">
               <input type="checkbox" ${c.status === '已完成' ? 'checked' : ''} onchange="toggleTaskChild(${c.id}, this.checked)">
-              <span>${c.title}</span>
+              <span>${escapeHtml(c.title)}</span>
             </div>
           `).join('')}
         </div>
@@ -1099,22 +1345,24 @@ async function loadAllLogs() {
   const from = $('#filterFrom').value;
   const to = $('#filterTo').value;
   const cat = $('#filterCategory').value;
+  const status = $('#filterStatus').value;
   let url = '/api/logs?';
-  if (from) url += `from=${from}&`;
-  if (to) url += `to=${to}&`;
-  if (cat) url += `category=${cat}&`;
+  if (from) url += `from=${encodeURIComponent(from)}&`;
+  if (to) url += `to=${encodeURIComponent(to)}&`;
+  if (cat) url += `category=${encodeURIComponent(cat)}&`;
+  if (status) url += `status=${encodeURIComponent(status)}&`;
   const logs = await api(url);
   // 存到全局以便编辑时取数据
   window._allLogs = logs;
   $('#allLogsTable').innerHTML = logs.length
     ? logs.map((l, i) => `<tr style="cursor:pointer" onclick="openLogDetail(window._allLogs[${i}])">
-        <td>${l.date}</td>
-        <td>${l.category}</td>
-        <td>${l.content}</td>
-        <td>${l.requirement || '-'}</td>
-        <td><span class="tag tag-${l.priority}">${l.priority}</span></td>
-        <td><span class="tag tag-${l.status}">${l.status}</span></td>
-        <td>${l.note || '-'}</td>
+        <td>${escapeHtml(l.date)}</td>
+        <td>${escapeHtml(l.category)}</td>
+        <td>${escapeHtml(l.content)}</td>
+        <td>${escapeHtml(l.requirement || '-')}</td>
+        <td><span class="tag tag-${l.priority}">${escapeHtml(l.priority)}</span></td>
+        <td><span class="tag tag-${l.status}">${escapeHtml(l.status)}</span></td>
+        <td>${escapeHtml(l.note || '-')}</td>
       </tr>`).join('')
     : '<tr><td colspan="7" class="empty">暂无记录</td></tr>';
 }
@@ -1141,12 +1389,12 @@ async function loadRequirements() {
   window._allReqs = reqs;
   $('#reqTable').innerHTML = reqs.length
     ? reqs.map((r, i) => `<tr style="cursor:pointer" onclick="openReqDetail(window._allReqs[${i}])">
-        <td><strong>${r.title}</strong></td>
-        <td>${r.project || '-'}</td>
-        <td><span class="tag tag-${r.priority}">${r.priority}</span></td>
-        <td><span class="tag tag-${r.status}">${r.status}</span></td>
-        <td>${r.source || '-'}</td>
-        <td style="white-space:nowrap">${r.created_at}</td>
+        <td><strong>${escapeHtml(r.title)}</strong></td>
+        <td>${escapeHtml(r.project || '-')}</td>
+        <td><span class="tag tag-${r.priority}">${escapeHtml(r.priority)}</span></td>
+        <td><span class="tag tag-${r.status}">${escapeHtml(r.status)}</span></td>
+        <td>${escapeHtml(r.source || '-')}</td>
+        <td style="white-space:nowrap">${escapeHtml(r.created_at)}</td>
       </tr>`).join('')
     : '<tr><td colspan="6" class="empty">需求池为空，记录工作时提到的需求会自动归入</td></tr>';
   // 刷新项目组筛选器
@@ -1157,7 +1405,7 @@ async function refreshProjectFilter() {
   const projects = await api('/api/projects');
   const sel = $('#reqFilterProject');
   const current = sel.value;
-  sel.innerHTML = '<option value="">全部项目组</option>' + projects.map(p => `<option ${p===current?'selected':''}>${p}</option>`).join('');
+  sel.innerHTML = '<option value="">全部项目组</option>' + projects.map(p => `<option ${p===current?'selected':''}>${escapeHtml(p)}</option>`).join('');
 }
 
 // ══════════════════════════════════════
@@ -1232,11 +1480,11 @@ function renderWeeklyTasks() {
       const opacity = checked ? '1' : '0.55';
       return `<div style="display:flex;align-items:center;gap:10px;padding:10px 14px;background:${bg};border-radius:8px;font-size:13px;opacity:${opacity};transition:.15s">
         <input type="checkbox" ${checked?'checked':''} onchange="toggleWeeklyTask(${t.id},this.checked)" style="accent-color:var(--primary);width:15px;height:15px;cursor:pointer;flex-shrink:0">
-        <span style="flex:1;font-weight:500">${t.title}</span>
-        <span class="tag tag-${t.priority}" style="font-size:10px">${t.priority}</span>
-        <span class="tag tag-${t.status}" style="font-size:10px">${t.status}</span>
-        ${t.requirement ? `<span style="color:var(--text-secondary);font-size:11px">🔗 ${t.requirement}</span>` : ''}
-        ${t.due_date ? `<span style="color:var(--text-secondary);font-size:11px">📅 ${t.due_date}</span>` : ''}
+        <span style="flex:1;font-weight:500">${escapeHtml(t.title)}</span>
+        <span class="tag tag-${t.priority}" style="font-size:10px">${escapeHtml(t.priority)}</span>
+        <span class="tag tag-${t.status}" style="font-size:10px">${escapeHtml(t.status)}</span>
+        ${t.requirement ? `<span style="color:var(--text-secondary);font-size:11px">🔗 ${escapeHtml(t.requirement)}</span>` : ''}
+        ${t.due_date ? `<span style="color:var(--text-secondary);font-size:11px">📅 ${escapeHtml(t.due_date)}</span>` : ''}
       </div>`;
     }).join('');
     html += `</div>`;
@@ -1296,7 +1544,8 @@ async function generateWeekly() {
   const selectedTasks = (data.tasks || []).filter(t => _weeklySelected.has(t.id));
   await streamReport('weeklyBody', {
     type: 'weekly', period: data.period,
-    logs: data.logs, tasks: selectedTasks, requirements: data.requirements
+    logs: data.logs, tasks: selectedTasks, requirements: data.requirements,
+    prompt: $('#weeklyReportPrompt').value
   });
 }
 
@@ -1310,7 +1559,8 @@ async function generateMonthly() {
   renderStats('monthlyBody', data);
   await streamReport('monthlyBody', {
     type: 'monthly', period: data.period,
-    logs: data.logs, requirements: data.requirements
+    logs: data.logs, requirements: data.requirements,
+    prompt: $('#monthlyReportPrompt').value
   });
 }
 
@@ -1366,10 +1616,11 @@ async function streamReport(containerId, payload) {
             const parsed = JSON.parse(data);
             if (parsed.content) {
               fullText += parsed.content;
-              reportEl.innerHTML = renderMarkdown(fullText);
+              const safe = fullText.replace(/</g, '&lt;').replace(/>/g, '&gt;');
+              reportEl.innerHTML = renderMarkdown(safe);
             }
             if (parsed.error) {
-              reportEl.innerHTML += `<p style="color:var(--danger)">错误：${parsed.error}</p>`;
+              reportEl.innerHTML += `<p style="color:var(--danger)">错误：${escapeHtml(parsed.error)}</p>`;
             }
           } catch(e) {}
         }
@@ -1377,7 +1628,7 @@ async function streamReport(containerId, payload) {
     }
     actionsEl.style.display = 'flex';
   } catch(e) {
-    reportEl.innerHTML = `<p style="color:var(--danger)">生成失败：${e.message}</p>`;
+    reportEl.innerHTML = `<p style="color:var(--danger)">生成失败：${escapeHtml(e.message)}</p>`;
   }
 }
 
@@ -1465,24 +1716,24 @@ async function doSearch(q) {
   if (logs.length) {
     html += `<div class="sr-group"><div class="sr-group-title">工作日志 (${logs.length})</div>`;
     html += logs.map(l => `<div class="sr-item" onclick="closeSearch();navTo('logs');setTimeout(()=>{},100)">
-      <div class="sr-title">${hl(l.content, q)}</div>
-      <div class="sr-meta">${l.date} · ${l.category} · <span class="tag tag-${l.status}" style="font-size:10px;padding:1px 6px">${l.status}</span></div>
+      <div class="sr-title">${hl(escapeHtml(l.content), q)}</div>
+      <div class="sr-meta">${escapeHtml(l.date)} · ${escapeHtml(l.category)} · <span class="tag tag-${l.status}" style="font-size:10px;padding:1px 6px">${escapeHtml(l.status)}</span></div>
     </div>`).join('');
     html += '</div>';
   }
   if (tasks.length) {
     html += `<div class="sr-group"><div class="sr-group-title">任务 (${tasks.length})</div>`;
     html += tasks.map(t => `<div class="sr-item" onclick="closeSearch();navTo('tasks')">
-      <div class="sr-title">${hl(t.title, q)}</div>
-      <div class="sr-meta"><span class="tag tag-${t.priority}" style="font-size:10px;padding:1px 6px">${t.priority}</span> · <span class="tag tag-${t.status}" style="font-size:10px;padding:1px 6px">${t.status}</span></div>
+      <div class="sr-title">${hl(escapeHtml(t.title), q)}</div>
+      <div class="sr-meta"><span class="tag tag-${t.priority}" style="font-size:10px;padding:1px 6px">${escapeHtml(t.priority)}</span> · <span class="tag tag-${t.status}" style="font-size:10px;padding:1px 6px">${escapeHtml(t.status)}</span></div>
     </div>`).join('');
     html += '</div>';
   }
   if (requirements.length) {
     html += `<div class="sr-group"><div class="sr-group-title">需求 (${requirements.length})</div>`;
     html += requirements.map(r => `<div class="sr-item" onclick="closeSearch();navTo('requirements')">
-      <div class="sr-title">${hl(r.title, q)}</div>
-      <div class="sr-meta"><span class="tag tag-${r.priority}" style="font-size:10px;padding:1px 6px">${r.priority}</span> · <span class="tag tag-${r.status}" style="font-size:10px;padding:1px 6px">${r.status}</span></div>
+      <div class="sr-title">${hl(escapeHtml(r.title), q)}</div>
+      <div class="sr-meta"><span class="tag tag-${r.priority}" style="font-size:10px;padding:1px 6px">${escapeHtml(r.priority)}</span> · <span class="tag tag-${r.status}" style="font-size:10px;padding:1px 6px">${escapeHtml(r.status)}</span></div>
     </div>`).join('');
     html += '</div>';
   }

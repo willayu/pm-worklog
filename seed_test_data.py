@@ -34,6 +34,7 @@ def seed():
         priority    TEXT    DEFAULT '中',
         status      TEXT    DEFAULT '待评审',
         source      TEXT    DEFAULT '',
+        project     TEXT    DEFAULT '',
         created_at  TEXT    DEFAULT (datetime('now','localtime')),
         updated_at  TEXT    DEFAULT (datetime('now','localtime'))
     );
@@ -98,7 +99,7 @@ def seed():
         ('深色模式适配', '全APP适配深色模式', '低', '已搁置', '用户反馈'),
     ]
     for r in reqs:
-        db.execute("INSERT INTO requirements (title,description,priority,status,source) VALUES (?,?,?,?,?)", r)
+        db.execute("INSERT INTO requirements (title,description,priority,status,source,project) VALUES (?,?,?,?,?,?)", (*r, ''))
 
     # ── 任务（父任务）─────────────────────
     parent_tasks = [
